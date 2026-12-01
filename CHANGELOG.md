@@ -6,6 +6,11 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.201 ] - 2026/12/01
+
+  * Updated `browse_media` module to remove unsafe `pickle` library calls when serializing / deserializing ContentItem objects.  JSON is now used instead of pickle.  Thanks to `Frenck` for the identifying this security concern.
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.299`.
+
 ###### [ 1.0.200 ] - 2026/10/29
 
   * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.297`.
