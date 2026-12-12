@@ -6,6 +6,11 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.202 ] - 2026/12/11
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.301`.
+  * Updated `browse_media` module to correctly rebuild `ContentItem` and `Category` objects as part of the serialize / deserialize process.  This was causing `'dict' object has no attribute 'tag'` errors when trying to play content via HA Media browser.
+
 ###### [ 1.0.201 ] - 2026/12/01
 
   * Updated `browse_media` module to remove unsafe `pickle` library calls when serializing / deserializing ContentItem objects.  JSON is now used instead of pickle.  Thanks to `Frenck` for the identifying this security concern.

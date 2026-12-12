@@ -31,6 +31,7 @@ from spotifywebapipython.models import (
     Category,
     CategoryPage,
     EpisodeSimplified,
+    ImageObject,
     PlayHistoryPage,
     Playlist,
     PlaylistPageSimplified, 
@@ -395,7 +396,55 @@ def deserialize_object(txt:str) -> ContentItem:
     root = json.loads(message_bytes.decode('utf-8'))
     if not isinstance(root, dict):
         raise ValueError("Serialized ContentItem object is not a JSON object")
-    return ContentItem(root=root)
+
+    # convert JSON back to ContentItem object.
+    objResult:ContentItem = ContentItem(
+        containerArt=root.get("ContainerArt"),
+        isPresetable=root.get("IsPresetable"),
+        location=root.get("Location"),
+        name=root.get("Name"),
+        source=root.get("Source"),
+        sourceAccount=root.get("SourceAccount"),
+        typeValue=root.get("TypeValue"),
+    )
+    return objResult
+
+
+def deserialize_object_category(txt:str) -> Category:
+    """
+    Deserialize a Category object from a plain text string.
+    
+    Args:
+        txt (str):
+            The serialized version of the object in the form of a string.
+            
+    Returns:
+        A Category object that was deserialized from a base64 string representation.
+
+    The string comes back from the media browser as a `media_content_id` value, so it is
+    treated as untrusted input:  it is decoded as JSON data (never with `pickle`, which can
+    execute code while loading) and only used to load a new Category instance.
+    """
+    base64_bytes = txt.encode('ascii')
+    message_bytes = base64.b64decode(base64_bytes)
+    root = json.loads(message_bytes.decode('utf-8'))
+    if not isinstance(root, dict):
+        raise ValueError("Serialized ContentItem object is not a JSON object")
+
+    # convert JSON back to Category object.
+    objResult:Category = Category()
+    objResult._Href = root.get("href")
+    objResult._Id = root.get("id")
+    objResult._Name = root.get("name")
+    # load image objects.
+    imgList:list = root.get("icons",[])
+    for imgItm in imgList:
+        imgObj:ImageObject = ImageObject()
+        imgObj._Url = imgItm.get("url")
+        imgObj._Height = imgItm.get("height")
+        imgObj._Width = imgItm.get("width")
+        objResult._Icons.append(imgObj)
+    return objResult
 
 
 @staticmethod
@@ -410,6 +459,7 @@ def serialize_object(obj:ContentItem) -> str:
     Returns:
         A serialized base64 string representation of the object.
     """
+    _logsi.LogDictionary(SILevel.Verbose, "TEST TODO REMOVEME BrowseMedia serialize_object JSON dictionary", obj.ToDictionary(), prettyPrint=True)
     message_bytes = json.dumps(obj.ToDictionary()).encode('utf-8')
     base64_bytes = base64.b64encode(message_bytes)
     txt = base64_bytes.decode('ascii')
@@ -683,7 +733,7 @@ def browse_media_node(hass:HomeAssistant,
             # drop the eye-catcher and deserialize the category object.
             category:Category = Category()
             media_content_id = media_content_id[len(CATEGORY_BASE64):]
-            category = deserialize_object(media_content_id)
+            category = deserialize_object_category(media_content_id)
             _logsi.LogObject(SILevel.Verbose, "'%s': deserialized %s" % (playerName, category.ToString()), category, excludeNonPublic=True)
             media_content_id = category.Uri   # Spotify URI that contains the category id.
 
