@@ -20,6 +20,6 @@
     "smartinspectpython>=3.0.38",
     "spotifywebapipython>=1.0.301"
   ],
-  "version": "1.0.202",
+  "version": "1.0.203",
   "zeroconf": [ "_soundtouch._tcp.local." ]
 }

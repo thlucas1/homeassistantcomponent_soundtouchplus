@@ -459,7 +459,6 @@ def serialize_object(obj:ContentItem) -> str:
     Returns:
         A serialized base64 string representation of the object.
     """
-    _logsi.LogDictionary(SILevel.Verbose, "TEST TODO REMOVEME BrowseMedia serialize_object JSON dictionary", obj.ToDictionary(), prettyPrint=True)
     message_bytes = json.dumps(obj.ToDictionary()).encode('utf-8')
     base64_bytes = base64.b64encode(message_bytes)
     txt = base64_bytes.decode('ascii')
