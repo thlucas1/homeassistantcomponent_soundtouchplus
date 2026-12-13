@@ -24,6 +24,7 @@ from functools import partial
 import logging
 from os import path
 import re
+import socket as _pysocket
 import time
 from typing import Any
 import urllib.parse
@@ -56,6 +57,7 @@ from homeassistant.helpers.device_registry import (
     format_mac,
 )
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.entity_registry import EntityRegistry, RegistryEntry
 from homeassistant.util.dt import utcnow
 
@@ -205,6 +207,7 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
             self.soundtouchplus_recents_cache_lastupdated:int = 0
             self.recents_cache_max_items:int = 20
             self.websocket_error_count:int = 0
+            self._recovery_timer_unsub = None
 
             # initialize base class attributes (MediaPlayerEntity).
             self._attr_icon = "mdi:speaker"
@@ -482,8 +485,10 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
             config:NowPlayingStatus = self._client.ConfigurationCache[SoundTouchNodes.nowPlaying.Path]
             if config.Source == SoundTouchSources.STANDBY.value:
                 result = MediaPlayerState.OFF
-            elif config.Source == SoundTouchSources.INVALID:
-                result = None
+            elif config.Source == SoundTouchSources.INVALID.value:
+                # the device is powered on, but no source is selected (e.g. after pressing the power
+                # button); it stays like this until a source is selected, so it is not "unknown".
+                result = MediaPlayerState.ON
             elif config.PlayStatus == PlayStatusTypes.Playing.value:
                 result = MediaPlayerState.PLAYING
             elif config.PlayStatus == PlayStatusTypes.Buffering.value:
@@ -628,6 +633,8 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
 
     def update(self) -> None:
         """ Retrieve the latest data. """
+        # was the device unreachable before this update?
+        recovering:bool = not self._attr_available
         try:
             
             # trace.
@@ -639,6 +646,13 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
 
             # check for websocket restart due to previous error (if websockets are enabled). if socket is None, it denotes 
             # that websocket notifications are NOT supported for the device (or are disabled), and we should NOT try to restart.
+
+            # while websocket notifications are down (polling enabled), first check with a short TCP connect
+            # whether the device answers at all. if it does not, skip the full status request (which retries
+            # for about 10 seconds) and the websocket restart: both would log errors every 10 seconds.
+            if (self._socket is not None) and (self._attr_should_poll == True) and (not self._IsDeviceReachable()):
+                self._SetAvailable(False)
+                return
 
             # does this device support websocket notifications?
             if self._socket is not None:
@@ -663,13 +677,21 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
                         _logsi.LogVerbose("'%s': MediaPlayer will now disable polling of the device for updates going forward, as websocket processing is enabled" % self.name, colorValue=SIColors.Coral)
                         self._attr_should_poll = False
                         
-                        # exit update, as we will let the websocket events update the player.
-                        return
+                        # do not exit here: read the status once, so that availability is set from a real
+                        # request (unavailable if the device is still gone, available again once it is back).
                     
             # get now playing status.
             _logsi.LogVerbose("'%s': MediaPlayer is getting nowPlaying status" % self.name)
             config:NowPlayingStatus = self._client.GetNowPlayingStatus(self._attr_should_poll)
             self._UpdateNowPlayingData(config)
+
+            # the device answered, so it is reachable (again).
+            self._SetAvailable(True)
+
+            # websocket notifications are running again (e.g. the device answered with an error right after
+            # power-up, which re-enabled polling): polling is no longer needed, this also stops the recovery timer.
+            if (self._socket is not None) and (self._attr_should_poll == True) and (self._socket.IsThreadRunForeverActive == True):
+                self._attr_should_poll = False
         
             # get volume status.
             _logsi.LogVerbose("'%s': MediaPlayer is getting volume status" % self.name)
@@ -698,6 +720,20 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
             
             # trace.
             _logsi.LogException("'%s': MediaPlayer update exception: %s" % (self.name, str(ex)), ex, logToSystemLogger=False)
+
+            # the device could not be reached (e.g. power loss, dropped off the network): report the entity
+            # as unavailable instead of leaving it in an "unknown" state with stale attributes (e.g. volume).
+            # do not raise here: Home Assistant does not write the entity state when update() raises, so
+            # the unavailable state would never be shown.
+            # a device that was unreachable and has just come back can answer with an error while it is still
+            # starting up (e.g. "UNKNOWN_ACTION_ERROR"); treat that as "not ready yet" and try again in 10 seconds.
+            if self._IsConnectionError(ex) or (recovering and not self._attr_available):
+                self._SetAvailable(False, str(ex))
+                # keep checking the device every 10 seconds until it is back.
+                if self._socket is not None:
+                    self._attr_should_poll = True
+                    self.hass.loop.call_soon_threadsafe(self._async_start_recovery_timer)
+                return
             raise HomeAssistantError(str(ex)) from ex
         
         finally:
@@ -1208,6 +1244,44 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
     # the volume via a remote control).
     # -----------------------------------------------------------------------------------
 
+    def _SetAvailable(self, available:bool, reason:str=None) -> None:
+        """ Set entity availability; log once when the device becomes unreachable and once when it is back. """
+        if available == self._attr_available:
+            return
+        self._attr_available = available
+        if available:
+            _logsi.LogMessage("'%s': MediaPlayer device is reachable again" % self.name)
+        else:
+            _logsi.LogMessage("'%s': MediaPlayer device is not reachable; marking entity unavailable%s" % (self.name, (": " + reason) if reason else ""))
+
+
+    def _IsDeviceReachable(self, timeout:float=2.0) -> bool:
+        """ Short TCP connect to the device's web-services port, without retries (runs in the executor). """
+        try:
+            with _pysocket.create_connection((self._client.Device.Host, int(self._client.Device.Port)), timeout=timeout):
+                return True
+        except OSError:
+            return False
+
+
+    @staticmethod
+    def _IsConnectionError(ex:Exception) -> bool:
+        """ True if the exception (or one it wraps) means the device could not be reached. """
+        seen = 0
+        while ex is not None and seen < 10:
+            if isinstance(ex, (ConnectionError, TimeoutError)):
+                return True
+            name = type(ex).__name__
+            if name in ("ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout", "NewConnectionError", "MaxRetryError"):
+                return True
+            text = str(ex)
+            if ("Max retries exceeded" in text) or ("Failed to establish a new connection" in text) or ("timed out" in text):
+                return True
+            ex = ex.__cause__ or ex.__context__
+            seen += 1
+        return False
+
+
     @callback
     def _OnSoundTouchWebSocketConnectionEvent(self, client:SoundTouchClient, args:str) -> None:
         if (args != None):
@@ -1215,6 +1289,15 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
 
         # reset websocket error count, as we know websockets are active again.
         self.websocket_error_count = 0
+
+        # websocket notifications are active again, so polling is no longer needed (this also stops the recovery timer).
+        if self._socket is not None:
+            self._attr_should_poll = False
+
+        # the device accepted the websocket connection: read its status. the entity becomes available again
+        # once that read succeeds (right after power-up the device can still answer with an error).
+        if not self._attr_available:
+            self.schedule_update_ha_state(force_refresh=True)
 
 
     @callback
@@ -1253,6 +1336,37 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
             # inform Home Assistant of the status update; we will force the refresh so that
             # HA calls it's `update()` method at leaste once so the websocket can be restarted.
             self.schedule_update_ha_state(force_refresh=True)
+
+            # Home Assistant only polls an entity if it wanted to be polled when it was added; this one
+            # did not (websocket notifications were active), so HA never calls `update()` again on its own.
+            # start our own 10 second timer, which keeps calling `update()` until the websocket is restarted.
+            self.hass.loop.call_soon_threadsafe(self._async_start_recovery_timer)
+
+
+    @callback
+    def _async_start_recovery_timer(self) -> None:
+        """ Start calling `update()` every 10 seconds while websocket notifications are down. """
+        if self._recovery_timer_unsub is None:
+            _logsi.LogVerbose("'%s': MediaPlayer is starting the recovery timer (websocket notifications are down)" % self.name)
+            self._recovery_timer_unsub = async_track_time_interval(self.hass, self._async_recovery_timer_tick, dt.timedelta(seconds=10))
+
+
+    @callback
+    def _async_stop_recovery_timer(self) -> None:
+        """ Stop the recovery timer. """
+        if self._recovery_timer_unsub is not None:
+            self._recovery_timer_unsub()
+            self._recovery_timer_unsub = None
+
+
+    @callback
+    def _async_recovery_timer_tick(self, now:dt.datetime) -> None:
+        """ Recovery timer: refresh the entity, which restarts websocket notifications once the device is back. """
+        if not self._attr_should_poll:
+            _logsi.LogVerbose("'%s': MediaPlayer is stopping the recovery timer (websocket notifications are active)" % self.name)
+            self._async_stop_recovery_timer()
+            return
+        self.async_schedule_update_ha_state(force_refresh=True)
             
 
     @callback
@@ -3858,6 +3972,9 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
             # trace.
             _logsi.EnterMethod(SILevel.Debug)
        
+            # stop the recovery timer, if it is running.
+            self._async_stop_recovery_timer()
+
             # stop receiving device event notifications.
             if self._socket is not None:
                 _logsi.LogVerbose("'%s': MediaPlayer is stopping websocket notifications" % self.name)
