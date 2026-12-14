@@ -6,6 +6,12 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.205 ] - 2026/12/14
+
+  * Added new extra state attribute named `stp_nowplaying_isratingenabled` - True if the current source content has been marked as rated; otherwise, False.  Note that not all sources support ratings.
+  * Added new extra state attribute named `stp_nowplaying_rating` - The current rating value, if the current source content has been marked as rated.  Note that not all sources support ratings.
+  * Updated `bosesoundtouchapi` package requirement to `bosesoundtouchapi>=1.0.88`.
+
 ###### [ 1.0.204 ] - 2026/12/12
 
   * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.303`.

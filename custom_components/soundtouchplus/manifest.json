@@ -13,13 +13,13 @@
   "issue_tracker": "https://github.com/thlucas1/homeassistantcomponent_soundtouchplus/issues",
   "loggers": [ "bosesoundtouchapi" ],
   "requirements": [
-    "bosesoundtouchapi>=1.0.87",
+    "bosesoundtouchapi>=1.0.88",
     "oauthlib>=3.2.2",
     "platformdirs>=4.1.0",
     "requests_oauthlib>=1.3.1",
     "smartinspectpython>=3.0.38",
     "spotifywebapipython>=1.0.303"
   ],
-  "version": "1.0.204",
+  "version": "1.0.205",
   "zeroconf": [ "_soundtouch._tcp.local." ]
 }

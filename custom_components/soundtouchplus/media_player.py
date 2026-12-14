@@ -89,7 +89,9 @@ _logsi.SystemLogger = logging.getLogger(__name__)
 ATTR_SOUNDTOUCHPLUS_DEVICE_TYPE = "stp_device_type"
 ATTR_SOUNDTOUCHPLUS_NOWPLAYING_ISADVERTISEMENT = "soundtouchplus_nowplaying_isadvertisement"
 ATTR_SOUNDTOUCHPLUS_NOWPLAYING_ISFAVORITE = "soundtouchplus_nowplaying_isfavorite"
+ATTR_SOUNDTOUCHPLUS_NOWPLAYING_ISRATINGENABLED = "stp_nowplaying_isratingenabled"
 ATTR_SOUNDTOUCHPLUS_NOWPLAYING_IMAGE_URL = "stp_nowplaying_image_url"
+ATTR_SOUNDTOUCHPLUS_NOWPLAYING_RATING = "stp_nowplaying_rating"
 ATTR_SOUNDTOUCHPLUS_NOWSELECTION_ID = "stp_nowselection_id"
 ATTR_SOUNDTOUCHPLUS_NOWSELECTION_DATEUTC = "stp_nowselection_dateutc"
 ATTR_SOUNDTOUCHPLUS_NOWSELECTION_SOURCE = "stp_nowselection_source"
@@ -307,6 +309,8 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
         attributes[ATTR_SOUNDTOUCHPLUS_DEVICE_TYPE] = self._client.Device.DeviceType
         attributes[ATTR_SOUNDTOUCHPLUS_NOWPLAYING_ISADVERTISEMENT] = False
         attributes[ATTR_SOUNDTOUCHPLUS_NOWPLAYING_ISFAVORITE] = False
+        attributes[ATTR_SOUNDTOUCHPLUS_NOWPLAYING_ISRATINGENABLED] = False
+        attributes[ATTR_SOUNDTOUCHPLUS_NOWPLAYING_RATING] = None
         attributes[ATTR_SOUNDTOUCHPLUS_NOWPLAYING_IMAGE_URL] = self.media_image_url
         attributes[ATTR_SOUNDTOUCHPLUS_PRESETS_LASTUPDATED] = self.soundtouchplus_presets_lastupdated
         attributes[ATTR_SOUNDTOUCHPLUS_RECENTS_LASTUPDATED] = self.soundtouchplus_recents_lastupdated
@@ -337,6 +341,8 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
             config:NowPlayingStatus = self._client.ConfigurationCache[SoundTouchNodes.nowPlaying.Path]
             attributes[ATTR_SOUNDTOUCHPLUS_NOWPLAYING_ISADVERTISEMENT] = config.IsAdvertisement
             attributes[ATTR_SOUNDTOUCHPLUS_NOWPLAYING_ISFAVORITE] = config.IsFavorite
+            attributes[ATTR_SOUNDTOUCHPLUS_NOWPLAYING_ISRATINGENABLED] = config.IsRatingEnabled
+            attributes[ATTR_SOUNDTOUCHPLUS_NOWPLAYING_RATING] = config.Rating
             
         if SoundTouchNodes.nowSelection.Path in self._client.ConfigurationCache:
             config:NowSelectionUpdated = self._client.ConfigurationCache[SoundTouchNodes.nowSelection.Path]
