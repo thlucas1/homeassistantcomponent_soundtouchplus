@@ -6,6 +6,15 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.207 ] - 2026/12/14
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.304`.
+  * Forgot to issue git commit - redo with new version number.
+ 
+###### [ 1.0.206 ] - 2026/12/14
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.304`.
+ 
 ###### [ 1.0.205 ] - 2026/12/14
 
   * Added new extra state attribute named `stp_nowplaying_isratingenabled` - True if the current source content has been marked as rated; otherwise, False.  Note that not all sources support ratings.
