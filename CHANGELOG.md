@@ -6,6 +6,15 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.214 ] - 2026/12/24
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.310`.
+  * Forgot to git commit!
+ 
+###### [ 1.0.213 ] - 2026/12/24
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.310`.
+ 
 ###### [ 1.0.212 ] - 2026/12/23
 
   * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.309`.
