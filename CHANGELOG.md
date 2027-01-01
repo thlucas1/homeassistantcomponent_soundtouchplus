@@ -6,6 +6,12 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.218 ] - 2027/01/01
+
+  * Updated `state` logic to report `MediaPlayerState.ON` when the device reports its now playing status source as not `STANDBY`.
+  * Updated `bosesoundtouchapi` package requirement to `bosesoundtouchapi>=1.0.89`.
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.315`.
+ 
 ###### [ 1.0.217 ] - 2026/12/31
 
   * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.313`.

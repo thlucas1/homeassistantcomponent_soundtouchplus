@@ -505,6 +505,10 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
                 result = MediaPlayerState.PAUSED
             elif config.PlayStatus == PlayStatusTypes.Invalid.value:
                 result = MediaPlayerState.PAUSED
+            elif (config.Source is not None) and (config.Source != ""):
+                # assume device is powered on since NowPlayingStatus is present, and no previous
+                # scenarios were matched.
+                result = MediaPlayerState.ON
         else:
             result = None
         return result
@@ -2578,7 +2582,7 @@ class SoundTouchMediaPlayer(MediaPlayerEntity):
             if source is not None and len(source) > 0:
                
                 # is this a LOCAL source?
-                if (source == "LOCAL"):
+                if (source == SoundTouchSources.LOCAL.value):
                     _logsi.LogVerbose("LOCAL source detected - calling SelectLocalSource for player '%s'", self.entity_id)
                     self.data.client.SelectLocalSource()
                     return
