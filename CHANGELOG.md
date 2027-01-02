@@ -6,6 +6,10 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.219 ] - 2027/01/02
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.316`.
+ 
 ###### [ 1.0.218 ] - 2027/01/01
 
   * Updated `state` logic to report `MediaPlayerState.ON` when the device reports its now playing status source as not `STANDBY`.
